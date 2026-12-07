@@ -2,14 +2,10 @@ services:
   - type: web
     name: canteen-ufm
     runtime: docker
-    plan: starter          # gói có ổ đĩa bền vững (~7 USD/tháng); gói free sẽ MẤT dữ liệu khi khởi động lại
+    plan: free             # gói miễn phí: app ngủ sau ~15 phút không dùng, dữ liệu nằm ở Postgres bên ngoài (Neon)
     healthCheckPath: /
     envVars:
-      - key: DATA_DIR
-        value: /data
+      - key: DATABASE_URL
+        sync: false        # dán chuỗi kết nối Postgres của Neon
       - key: CANTEEN_SETUP_CODE
-        sync: false        # Render sẽ hỏi bạn nhập khi tạo; đặt mã khó đoán
-    disk:
-      name: canteen-data
-      mountPath: /data
-      sizeGB: 1
+        sync: false        # mã để nhân viên căn tin đăng ký tài khoản

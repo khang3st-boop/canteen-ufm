@@ -20,12 +20,29 @@ const bad = (msg, code = 400) => { throw new HttpError(code, msg); };
 
 // ---------- dữ liệu ----------
 let db;
-function save() {
-  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-  const tmp = DB_FILE + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-  fs.renameSync(tmp, DB_FILE);
+// Có DATABASE_URL (Postgres, vd Neon) -> lưu vào Postgres; không có -> lưu file JSON trong DATA_DIR
+let pool = null;
+if (process.env.DATABASE_URL) {
+  const { Pool } = require('pg');
+  pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 3, idleTimeoutMillis: 30000 });
+  pool.on('error', (e) => console.error('pg pool:', e.message));
 }
+let writeChain = Promise.resolve();
+function save() {
+  if (!pool) {
+    fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+    const tmp = DB_FILE + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+    fs.renameSync(tmp, DB_FILE);
+    return;
+  }
+  const json = JSON.stringify(db); // chụp trạng thái ngay lúc gọi, ghi lần lượt theo thứ tự
+  writeChain = writeChain
+    .then(() => pool.query('insert into app_state(id, data) values (1, $1::jsonb) on conflict (id) do update set data = excluded.data', [json]))
+    .catch((e) => console.error('LƯU DỮ LIỆU THẤT BẠI:', e.message));
+}
+async function shutdown() { try { await writeChain; } finally { process.exit(0); } }
+process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
 function seed() {
   const slots = [];
   for (let m = 7 * 60; m < 17 * 60; m += 30) slots.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
@@ -66,8 +83,14 @@ function seed() {
   }
   save();
 }
-function load() {
-  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { seed(); }
+async function load() {
+  if (pool) {
+    await pool.query('create table if not exists app_state (id int primary key, data jsonb not null)');
+    const r = await pool.query('select data from app_state where id = 1');
+    if (r.rows[0]) db = r.rows[0].data; else seed();
+  } else {
+    try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { seed(); }
+  }
   db.users ||= []; db.sessions ||= {};
   if (process.env.CANTEEN_SETUP_CODE) db.setupCode = process.env.CANTEEN_SETUP_CODE;
   if (!db.setupCode) db.setupCode = crypto.randomBytes(4).toString('hex');
@@ -314,8 +337,7 @@ async function route(req, url, body, res) {
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
 
-load();
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const send = (code, data, type = 'application/json; charset=utf-8') => {
     res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Cache-Control': 'no-store' });
@@ -341,7 +363,9 @@ http.createServer((req, res) => {
   if (!full.startsWith(PUB + path.sep)) return send(403, 'Forbidden', 'text/plain');
   fs.readFile(full, (err, data) => err ? send(404, 'Not found', 'text/plain')
     : send(200, data, MIME[path.extname(full)] || 'application/octet-stream'));
-}).listen(PORT, '0.0.0.0', () => {
-  console.log(`UFM Canteen chạy tại cổng ${PORT}`);
-  console.log(`Mã đăng ký tài khoản CĂN TIN (đưa cho nhân viên căn tin): ${db.setupCode}`);
 });
+
+load().then(() => server.listen(PORT, '0.0.0.0', () => {
+  console.log(`UFM Canteen chạy tại cổng ${PORT} (lưu trữ: ${pool ? 'Postgres' : 'file JSON'})`);
+  console.log(`Mã đăng ký tài khoản CĂN TIN (đưa cho nhân viên căn tin): ${db.setupCode}`);
+})).catch((e) => { console.error('Không khởi động được:', e.message); process.exit(1); });

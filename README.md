@@ -7,10 +7,10 @@ Node >= 18, không cần cài thư viện. Chạy thử trên máy: `npm start` 
 - Căn tin: **Đăng ký** cần "Mã đăng ký căn tin" (biến môi trường `CANTEEN_SETUP_CODE`; nếu không đặt, server tự sinh và in ra log lúc khởi động). Chỉ đưa mã này cho nhân viên căn tin.
 - Mật khẩu được băm (scrypt + salt), phiên đăng nhập bằng cookie HttpOnly 30 ngày, giới hạn thử sai.
 
-## Đưa lên mạng để quét QR (cần HTTPS + ổ đĩa lưu dữ liệu)
-Biến môi trường: `CANTEEN_SETUP_CODE` (bắt buộc đặt), `DATA_DIR` (thư mục lưu db.json, phải là ổ đĩa bền vững), `PORT` (host thường tự đặt).
-Dockerfile có sẵn (dữ liệu ở `/data`). Ví dụ Render/Railway/Fly.io: tạo Web Service từ thư mục này, gắn Disk/Volume vào `/data`.
-Có HTTPS rồi thì tạo QR trỏ tới địa chỉ đó (in ra dán ở căn tin).
+## Đưa lên mạng miễn phí (Render free + Neon Postgres)
+- Dữ liệu: nếu có biến `DATABASE_URL` thì lưu vào Postgres (vd Neon, miễn phí); không có thì lưu file `DATA_DIR/db.json` (chạy máy cá nhân).
+- Render: New → Blueprint → chọn kho này. Nhập `DATABASE_URL` (chuỗi kết nối Neon) và `CANTEEN_SETUP_CODE`.
+- Gói free của Render ngủ sau ~15 phút không ai dùng; lần quét đầu tiên sau đó chờ ~30-60 giây.
 
 ## Còn là mô phỏng
 - Thanh toán online (nút "Đã chuyển khoản") – cần gắn MoMo/VNPay/VietQR + webhook.
