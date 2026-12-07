@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Căn tin UFM – Đặt món</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>🍜 Căn tin UFM</h1>
+  <button id="btnUser"></button>
+  <button id="btnLogout">Đăng xuất</button>
+</header>
+<main>
+  <div class="tabs" id="mainTabs">
+    <button data-v="menu" class="on">Thực đơn hôm nay</button>
+    <button data-v="orders">Đơn của tôi</button>
+  </div>
+  <section id="vMenu">
+    <div class="tabs" id="cats"></div>
+    <div class="grid" id="menu"></div>
+  </section>
+  <section id="vOrders" hidden></section>
+</main>
+
+<div class="cartbar hide" id="cartbar">
+  <div><b id="cartCount"></b> món · <b id="cartTotal"></b></div>
+  <button class="btn" id="btnCheckout">Đặt món</button>
+</div>
+
+<dialog id="dCheckout"><div class="in">
+  <h2>Xác nhận đơn</h2>
+  <div id="coItems"></div>
+  <div class="row"><b>Tổng cộng</b><b id="coTotal"></b></div>
+  <label>Khung giờ đến lấy</label>
+  <div class="slots" id="coSlots"></div>
+  <label>Thanh toán</label>
+  <div class="pay">
+    <label><input type="radio" name="pay" value="cash" checked> 💵 Trực tiếp khi lấy</label>
+    <label><input type="radio" name="pay" value="online"> 📱 Trực tuyến</label>
+  </div>
+  <label>Ghi chú (không bắt buộc)</label><input id="coNote" maxlength="120" placeholder="Ít cay, không hành...">
+  <p style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:0">
+    <button class="btn sec" id="coCancel">Quay lại</button>
+    <button class="btn" id="coOk">Đặt món</button>
+  </p>
+</div></dialog>
+
+<dialog id="dQR"><div class="in" style="text-align:center">
+  <h2>Thanh toán trực tuyến</h2>
+  <p class="muted">Demo: bấm "Đã chuyển khoản" để mô phỏng thanh toán thành công.<br>(Bản thật sẽ gắn cổng MoMo / VNPay / VietQR.)</p>
+  <div style="font-size:70px">▦</div>
+  <p>Số tiền: <b id="qrAmt"></b><br>Nội dung: <b id="qrNote"></b></p>
+  <p style="display:flex;gap:8px;justify-content:center">
+    <button class="btn sec" id="qrLater">Để sau</button>
+    <button class="btn ok" id="qrPaid">Đã chuyển khoản</button>
+  </p>
+</div></dialog>
+
+<script src="common.js"></script>
+<script>
+let user = null;
+$('#btnLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); location.href = '/'; };
+let data = { menu: [], slots: [] };
+let cart = {}; let cat = 'Tất cả'; let slotSel = null; let myOrders = [];
+
+// ----- thông tin SV -----
+function showUser() { $('#btnUser').textContent = user ? `👤 ${user.name} · ${user.login}` : 'Đăng nhập'; }
+
+
+// ----- thực đơn -----
+async function loadMenu() {
+  data = await api('/api/menu');
+  for (const id of Object.keys(cart)) { // bỏ món đã hết / ẩn
+    const m = data.menu.find((x) => x.id === id);
+    if (!m || m.remaining === 0) delete cart[id]; else if (m.remaining != null) cart[id] = Math.min(cart[id], m.remaining);
+  }
+  renderMenu(); renderCart();
+}
+function renderMenu() {
+  const cats = ['Tất cả', ...new Set(data.menu.map((m) => m.category))];
+  $('#cats').innerHTML = cats.map((c) => `<button data-c="${esc(c)}" class="${c === cat ? 'on' : ''}">${esc(c)}</button>`).join('');
+  $('#menu').innerHTML = data.menu.filter((m) => cat === 'Tất cả' || m.category === cat).map((m) => {
+    const out = m.remaining === 0; const q = cart[m.id] || 0;
+    const left = m.remaining == null ? 'Còn hàng' : out ? 'Đã hết hôm nay' : `Còn ${m.remaining} phần`;
+    return `<div class="card item ${out ? 'out' : ''}">
+      <h3>${esc(m.name)}</h3><div class="price">${money(m.price)}</div>
+      <div class="left ${m.remaining != null && m.remaining <= 5 && !out ? 'low' : ''}">${left}</div>
+      <div class="qty">${out ? '' : q ? `<button data-a="-" data-id="${m.id}">−</button><b>${q}</b><button class="add" data-a="+" data-id="${m.id}">+</button>`
+        : `<button class="add" data-a="+" data-id="${m.id}">+</button>`}</div></div>`;
+  }).join('') || '<div class="empty">Chưa có món nào</div>';
+}
+$('#cats').onclick = (e) => { const c = e.target.dataset.c; if (c) { cat = c; renderMenu(); } };
+$('#menu').onclick = (e) => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const m = data.menu.find((x) => x.id === b.dataset.id); const cur = cart[m.id] || 0;
+  if (b.dataset.a === '+') {
+    const max = Math.min(10, m.remaining ?? 10);
+    if (cur >= max) return toast(m.remaining != null && cur >= m.remaining ? 'Đã hết số lượng món này' : 'Tối đa 10 phần mỗi món', true);
+    cart[m.id] = cur + 1;
+  } else { cart[m.id] = cur - 1; if (cart[m.id] <= 0) delete cart[m.id]; }
+  renderMenu(); renderCart();
+};
+const cartLines = () => Object.entries(cart).map(([id, qty]) => ({ ...data.menu.find((m) => m.id === id), qty }));
+function renderCart() {
+  const ls = cartLines(); const n = ls.reduce((s, l) => s + l.qty, 0);
+  $('#cartbar').classList.toggle('hide', !n);
+  $('#cartCount').textContent = n; $('#cartTotal').textContent = money(ls.reduce((s, l) => s + l.qty * l.price, 0));
+}
+
+// ----- đặt món -----
+$('#btnCheckout').onclick = async () => {
+  await loadMenu();
+  const ls = cartLines(); if (!ls.length) return;
+  $('#coItems').innerHTML = ls.map((l) => `<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty * l.price)}</span></div>`).join('');
+  $('#coTotal').textContent = money(ls.reduce((s, l) => s + l.qty * l.price, 0));
+  slotSel = null; renderSlots(); $('#dCheckout').showModal();
+};
+function renderSlots() {
+  const open = data.slots.filter((s) => s.open);
+  $('#coSlots').innerHTML = open.length ? open.map((s) => `<button data-t="${s.time}" ${s.left ? '' : 'disabled'} class="${s.time === slotSel ? 'on' : ''}">${s.label}<small>${s.left ? 'còn ' + s.left + ' suất' : 'đã đầy'}</small></button>`).join('')
+    : '<span class="muted">Hôm nay căn tin đã hết khung giờ nhận món.</span>';
+}
+$('#coSlots').onclick = (e) => { const b = e.target.closest('button[data-t]'); if (b) { slotSel = b.dataset.t; renderSlots(); } };
+$('#coCancel').onclick = () => $('#dCheckout').close();
+$('#coOk').onclick = async () => {
+  if (!slotSel) return toast('Hãy chọn khung giờ đến lấy', true);
+  const pay = $('input[name=pay]:checked').value;
+  $('#coOk').disabled = true;
+  try {
+    const o = await api('/api/orders', { method: 'POST', body: { slot: slotSel, pay, note: $('#coNote').value,
+      items: Object.entries(cart).map(([id, qty]) => ({ id, qty })) } });
+    cart = {}; $('#coNote').value = ''; $('#dCheckout').close();
+    toast(`Đặt thành công! Mã đơn #${o.code}`);
+    await Promise.all([loadMenu(), loadOrders()]);
+    if (pay === 'online') showQR(o); else switchView('orders');
+  } catch (e) { toast(e.message, true); loadMenu(); }
+  $('#coOk').disabled = false;
+};
+
+// ----- thanh toán online (mô phỏng) -----
+let qrOrder = null;
+function showQR(o) { qrOrder = o; $('#qrAmt').textContent = money(o.total); $('#qrNote').textContent = `UFM ${o.code} ${o.mssv}`; $('#dQR').showModal(); }
+$('#qrLater').onclick = () => { $('#dQR').close(); switchView('orders'); };
+$('#qrPaid').onclick = async () => {
+  try { await api(`/api/orders/${qrOrder.id}/pay`, { method: 'POST' }); toast('Thanh toán thành công'); }
+  catch (e) { toast(e.message, true); }
+  $('#dQR').close(); await loadOrders(); switchView('orders');
+};
+
+// ----- đơn của tôi -----
+async function loadOrders() {
+  if (!user) return; try { myOrders = await api('/api/orders'); renderOrders(); } catch {}
+}
+function renderOrders() {
+  if (!user) { $('#vOrders').innerHTML = '<div class="empty">Đăng nhập (bấm góc phải) để xem đơn của bạn.</div>'; return; }
+  $('#vOrders').innerHTML = myOrders.length ? myOrders.map((o) => `<div class="card" style="margin-bottom:10px">
+    <div class="row"><b>Đơn #${esc(o.code)} · ${esc(o.date)}</b><span class="badge ${o.status}">${STATUS[o.status]}</span></div>
+    <ul style="margin:4px 0;padding-left:18px">${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>
+    <div class="row"><span>Lấy lúc <b>${esc(o.slot)}</b></span><b>${money(o.total)}</b></div>
+    <div class="row"><span class="badge ${o.paid ? 'paid' : 'unpaid'}">${o.pay === 'online' ? '📱 Online' : '💵 Trực tiếp'} · ${o.paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span>
+    <span>${o.status === 'new' ? `<button class="btn sm sec" data-x="cancel" data-id="${o.id}">Huỷ đơn</button>` : ''}
+      ${o.pay === 'online' && !o.paid && o.status !== 'cancelled' ? `<button class="btn sm" data-x="pay" data-id="${o.id}">Thanh toán</button>` : ''}</span></div>
+    ${o.refund ? '<div class="muted">Đơn đã huỷ – căn tin sẽ hoàn tiền cho bạn.</div>' : ''}
+  </div>`).join('') : '<div class="empty">Bạn chưa có đơn nào.</div>';
+}
+$('#vOrders').onclick = async (e) => {
+  const b = e.target.closest('button[data-x]'); if (!b) return;
+  const o = myOrders.find((x) => x.id === b.dataset.id);
+  if (b.dataset.x === 'pay') return showQR(o);
+  if (!confirm('Huỷ đơn này?')) return;
+  try { await api(`/api/orders/${o.id}/cancel`, { method: 'POST' }); toast('Đã huỷ đơn'); loadOrders(); loadMenu(); }
+  catch (er) { toast(er.message, true); }
+};
+
+function switchView(v) {
+  $$('#mainTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  $('#vMenu').hidden = v !== 'menu'; $('#vOrders').hidden = v !== 'orders';
+  $('#cartbar').style.display = v === 'menu' ? '' : 'none';
+  if (v === 'orders') loadOrders();
+}
+$('#mainTabs').onclick = (e) => { if (e.target.dataset.v) switchView(e.target.dataset.v); };
+
+api('/api/me').then((u) => { if (u.role !== 'student') return (location.href = '/canteen'); user = u; showUser(); loadMenu(); loadOrders(); }).catch(() => (location.href = '/'));
+setInterval(() => { if (!user) return; loadOrders(); if (!$('#dCheckout').open) loadMenu(); }, 10000);
+</script>
+</body>
+</html>

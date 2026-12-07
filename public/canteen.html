@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Căn tin UFM – Quản lý</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1>🧑‍🍳 Quản lý căn tin UFM</h1>
+  <span id="who" class="muted" style="color:#fff"></span>
+  <button id="btnOut">Đăng xuất</button>
+</header>
+
+<main id="app">
+  <div class="tabs" id="tabs">
+    <button data-v="orders" class="on">📋 Đơn hàng</button>
+    <button data-v="prep">🥘 Chuẩn bị món</button>
+    <button data-v="menu">🍽️ Thực đơn</button>
+    <button data-v="stats">📈 Doanh thu</button>
+  </div>
+
+  <section id="vorders">
+    <div class="kpis" id="kpiToday"></div>
+    <div class="cols" id="cols"></div>
+  </section>
+
+  <section id="vprep" hidden>
+    <div class="card" style="margin-bottom:12px">
+      <h3 style="margin-top:0">Gợi ý số lượng cần nấu hôm nay</h3>
+      <p class="muted" id="prepNote"></p>
+      <div class="scroll"><table id="prepTbl"></table></div>
+      <p><button class="btn" id="applyAll">Áp dụng tất cả gợi ý làm giới hạn hôm nay</button></p>
+    </div>
+    <div class="card"><h3 style="margin-top:0">Đơn theo khung giờ (hôm nay)</h3><div class="scroll"><table id="slotTbl"></table></div></div>
+  </section>
+
+  <section id="vmenu" hidden>
+    <div class="card scroll">
+      <table id="menuTbl"></table>
+      <p><button class="btn" id="addItem">+ Thêm món</button></p>
+      <p class="muted">"Giới hạn/ngày" là số phần tối đa bán mỗi ngày (để trống = không giới hạn). Món hết phần sẽ tự báo hết trên app sinh viên.</p>
+    </div>
+  </section>
+
+  <section id="vstats" hidden>
+    <div class="tabs" id="rangeTabs"><button data-d="7" class="on">7 ngày</button><button data-d="14">14 ngày</button><button data-d="30">30 ngày</button></div>
+    <div class="kpis" id="kpiStats"></div>
+    <div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">Doanh thu theo ngày</h3><div class="bars" id="bars"></div></div>
+    <div class="card scroll"><h3 style="margin-top:0">Món bán chạy</h3><table id="topTbl"></table></div>
+  </section>
+</main>
+
+<script src="common.js"></script>
+<script>
+let view = 'orders', days = 7, timer;
+const NEXT = { new: 'Nhận đơn', preparing: 'Xong món', ready: 'Đã giao' };
+
+async function guard(fn) { try { return await fn(); } catch (e) { if (e.status === 401 || e.status === 403) { location.href = '/'; return; } toast(e.message, true); } }
+
+$('#btnOut').onclick = () => { api('/api/logout', { method: 'POST' }).finally(() => (location.href = '/')); };
+
+function show(v) {
+  view = v; $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+  for (const s of ['orders', 'prep', 'menu', 'stats']) $('#v' + s).hidden = s !== v;
+  refresh(); clearInterval(timer); timer = setInterval(() => { if (!document.activeElement?.closest('#menuTbl')) refresh(); }, 8000);
+}
+$('#tabs').onclick = (e) => e.target.dataset.v && show(e.target.dataset.v);
+const refresh = () => guard(() => ({ orders, prep, menu, stats }[view]()));
+
+// ----- đơn hàng -----
+async function orders() {
+  const os = await api('/api/canteen/orders');
+  const live = os.filter((o) => o.status !== 'cancelled'); const done = live.filter((o) => o.status === 'done');
+  $('#kpiToday').innerHTML = [
+    ['Đơn hôm nay', live.length], ['Chờ xử lý', live.filter((o) => o.status !== 'done').length],
+    ['Doanh thu đã thu', money(done.reduce((s, o) => s + o.total, 0))], ['Dự kiến thêm', money(live.filter((o) => o.status !== 'done').reduce((s, o) => s + o.total, 0))],
+  ].map(([k, v]) => `<div class="card kpi"><span class="muted">${k}</span><b>${v}</b></div>`).join('');
+  const cols = [['new', 'Mới đặt'], ['preparing', 'Đang chuẩn bị'], ['ready', 'Sẵn sàng'], ['done', 'Đã giao'], ['cancelled', 'Đã huỷ']];
+  $('#cols').innerHTML = cols.map(([st, label]) => {
+    const list = os.filter((o) => o.status === st);
+    return `<div class="col"><h3>${label} (${list.length})</h3>${list.map(ordCard).join('') || '<div class="muted">—</div>'}</div>`;
+  }).join('');
+}
+function ordCard(o) {
+  return `<div class="ord"><div class="row"><span class="code">#${esc(o.code)}</span><b>${esc(o.slot)}</b></div>
+    <div>${esc(o.name)} <span class="muted">${esc(o.mssv)}</span></div>
+    <ul>${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>
+    ${o.note ? `<div class="muted">📝 ${esc(o.note)}</div>` : ''}
+    <div class="row"><b>${money(o.total)}</b><span class="badge ${o.paid ? 'paid' : 'unpaid'}">${o.pay === 'online' ? 'Online' : 'Tiền mặt'} · ${o.paid ? 'đã trả' : 'chưa trả'}</span></div>
+    ${o.refund ? `<div style="color:#b32020">⚠ Cần hoàn tiền <button class="btn sm gray" data-act="refunded" data-id="${o.id}">Đã hoàn</button></div>` : ''}
+    <div style="display:flex;gap:6px;margin-top:6px">
+      ${NEXT[o.status] ? `<button class="btn sm ok" data-act="next" data-id="${o.id}">${NEXT[o.status]}</button>` : ''}
+      ${!o.paid && o.status !== 'cancelled' && o.status !== 'done' ? `<button class="btn sm sec" data-act="paid" data-id="${o.id}">Đã thu tiền</button>` : ''}
+      ${['new', 'preparing', 'ready'].includes(o.status) ? `<button class="btn sm gray" data-act="cancel" data-id="${o.id}">Huỷ</button>` : ''}
+    </div></div>`;
+}
+$('#cols').onclick = (e) => {
+  const b = e.target.closest('button[data-act]'); if (!b) return;
+  if (b.dataset.act === 'cancel' && !confirm('Huỷ đơn này?')) return;
+  guard(async () => { await api('/api/canteen/orders/' + b.dataset.id, { method: 'PATCH', body: { action: b.dataset.act } }); orders(); });
+};
+
+// ----- chuẩn bị -----
+let fc;
+async function prep() {
+  fc = await api('/api/canteen/forecast');
+  $('#prepNote').textContent = fc.activeDays ? `Dựa trên trung bình ${fc.activeDays} ngày bán gần nhất + 10% dự phòng. Số "đã đặt" là đơn sinh viên đã đặt trước cho hôm nay.`
+    : 'Chưa có dữ liệu bán hàng các ngày trước nên chưa có gợi ý.';
+  const rows = fc.items.filter((i) => i.active);
+  $('#prepTbl').innerHTML = `<tr><th>Món</th><th>TB/ngày</th><th>Đã đặt hôm nay</th><th>Gợi ý nấu</th><th>Giới hạn hiện tại</th><th></th></tr>` +
+    rows.map((i) => `<tr><td>${esc(i.name)}</td><td>${i.avg}</td><td><b>${i.ordered}</b></td><td><b>${i.suggest ?? '—'}</b></td><td>${i.quota ?? '∞'}</td>
+    <td>${i.suggest != null ? `<button class="btn sm sec" data-apply="${i.id}">Áp dụng</button>` : ''}</td></tr>`).join('');
+  const names = [...new Set(fc.slots.flatMap((s) => Object.keys(s.items)))];
+  $('#slotTbl').innerHTML = fc.slots.length ? `<tr><th>Khung giờ</th><th>Số đơn</th><th>Món</th></tr>` +
+    fc.slots.map((s) => `<tr><td><b>${esc(s.slot)}</b></td><td>${s.orders}</td><td>${Object.entries(s.items).map(([n, q]) => `${q} ${esc(n)}`).join(' · ')}</td></tr>`).join('')
+    : '<tr><td class="muted">Chưa có đơn nào hôm nay.</td></tr>';
+}
+async function applySuggest(items) {
+  const menu = await api('/api/canteen/menu');
+  for (const i of items) { const m = menu.find((x) => x.id === i.id); if (m && i.suggest != null) await api('/api/canteen/menu/' + m.id, { method: 'PUT', body: { ...m, quota: i.suggest } }); }
+  toast('Đã cập nhật giới hạn số phần'); prep();
+}
+$('#prepTbl').onclick = (e) => { const id = e.target.dataset.apply; if (id) guard(() => applySuggest(fc.items.filter((i) => i.id === id))); };
+$('#applyAll').onclick = () => confirm('Đặt giới hạn bán hôm nay = số gợi ý cho tất cả món?') && guard(() => applySuggest(fc.items.filter((i) => i.active)));
+
+// ----- thực đơn -----
+let menuData = [];
+async function menu() {
+  menuData = await api('/api/canteen/menu');
+  $('#menuTbl').innerHTML = `<tr><th>Tên món</th><th>Nhóm</th><th>Giá (đ)</th><th>Giới hạn/ngày</th><th>Đã bán hôm nay</th><th>Đang bán</th><th></th></tr>` +
+    menuData.map((m) => rowHtml(m)).join('');
+}
+const rowHtml = (m) => `<tr data-id="${m.id || ''}"><td><input class="f-name" value="${esc(m.name)}"></td><td><input class="f-cat" value="${esc(m.category)}" style="width:100px"></td>
+  <td><input class="f-price" type="number" min="0" step="500" value="${m.price}" style="width:90px"></td>
+  <td><input class="f-quota" type="number" min="0" value="${m.quota ?? ''}" placeholder="∞" style="width:80px"></td>
+  <td>${m.used ?? 0}</td><td><input class="f-active" type="checkbox" ${m.active ? 'checked' : ''} style="width:auto"></td>
+  <td><button class="btn sm" data-save="1">Lưu</button></td></tr>`;
+$('#addItem').onclick = () => $('#menuTbl').insertAdjacentHTML('beforeend', rowHtml({ name: '', category: 'Món chính', price: 30000, quota: 30, active: true }));
+$('#menuTbl').onclick = (e) => {
+  if (!e.target.dataset.save) return; const tr = e.target.closest('tr'); const id = tr.dataset.id;
+  const body = { name: $('.f-name', tr).value, category: $('.f-cat', tr).value, price: $('.f-price', tr).value, quota: $('.f-quota', tr).value, active: $('.f-active', tr).checked };
+  guard(async () => { await api('/api/canteen/menu' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body }); toast('Đã lưu'); menu(); });
+};
+
+// ----- thống kê -----
+async function stats() {
+  const r = await api('/api/canteen/report?days=' + days);
+  $('#kpiStats').innerHTML = [['Tổng doanh thu', money(r.totalRevenue)], ['Tổng số đơn', r.totalOrders],
+    ['Doanh thu TB/ngày', money(Math.round(r.totalRevenue / r.rows.length))]].map(([k, v]) => `<div class="card kpi"><span class="muted">${k}</span><b>${v}</b></div>`).join('');
+  const max = Math.max(1, ...r.rows.map((x) => x.revenue + x.pending));
+  $('#bars').innerHTML = r.rows.map((x) => `<div class="bar" title="${x.date}: ${money(x.revenue)} (${x.orders} đơn)"><small>${x.revenue ? Math.round(x.revenue / 1000) + 'k' : ''}</small>
+    <i style="height:${(x.revenue / max) * 100}%"></i><span>${x.date.slice(8)}/${x.date.slice(5, 7)}</span></div>`).join('');
+  $('#topTbl').innerHTML = `<tr><th>#</th><th>Món</th><th>Số phần bán</th><th>Doanh thu</th></tr>` +
+    r.top.map((t, i) => `<tr><td>${i + 1}</td><td>${esc(t.name)}</td><td>${t.qty}</td><td>${money(t.revenue)}</td></tr>`).join('');
+}
+$('#rangeTabs').onclick = (e) => { if (!e.target.dataset.d) return; days = +e.target.dataset.d;
+  $$('#rangeTabs button').forEach((b) => b.classList.toggle('on', b === e.target)); stats(); };
+
+api('/api/me').then((u) => { if (u.role !== 'canteen') location.href = '/student'; else { $('#who').textContent = u.name; show('orders'); } }).catch(() => (location.href = '/'));
+</script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "canteen-ufm",
+  "version": "1.0.0",
+  "description": "App đặt món căn tin trường ĐH Tài chính - Marketing (UFM)",
+  "scripts": {
+    "start": "node server.js",
+    "reset-empty": "node -e \"require('fs').rmSync('data',{recursive:true,force:true})\" && node server.js --empty"
+  },
+  "engines": { "node": ">=18" }
+}

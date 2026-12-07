@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: canteen-ufm
+    runtime: docker
+    plan: starter          # gói có ổ đĩa bền vững (~7 USD/tháng); gói free sẽ MẤT dữ liệu khi khởi động lại
+    healthCheckPath: /
+    envVars:
+      - key: DATA_DIR
+        value: /data
+      - key: CANTEEN_SETUP_CODE
+        sync: false        # Render sẽ hỏi bạn nhập khi tạo; đặt mã khó đoán
+    disk:
+      name: canteen-data
+      mountPath: /data
+      sizeGB: 1
