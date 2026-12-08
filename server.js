@@ -151,7 +151,18 @@ const usedQty = (id) => todayOrders().reduce((s, o) => s + (o.items.find((i) => 
 const remaining = (it) => (it.quota == null ? null : Math.max(0, it.quota - usedQty(it.id)));
 
 // ---------- nghiệp vụ ----------
-const imgUrl = (m) => (m.imgVer ? `/img/${m.id}?v=${m.imgVer}` : null);
+// Ảnh minh hoạ mặc định (public/food, nguồn Wikimedia Commons – xem public/food/CREDITS.md); ảnh căn tin tự tải lên sẽ thay thế
+const FOOD_RULES = [[/bun bo/, 'bun-bo-hue'], [/hu tieu/, 'hu-tieu'], [/bun thit nuong/, 'bun-thit-nuong'], [/bun rieu/, 'bun-rieu'],
+  [/bun thai/, 'bun-thai'], [/banh uot/, 'banh-uot'], [/banh canh/, 'banh-canh'], [/banh mi/, 'banh-mi'], [/^pho/, 'pho-bo'], [/^xoi/, 'xoi'],
+  [/nem nuong/, 'nem-nuong'], [/canh chua/, 'canh-chua'], [/thit kho|ca kho/, 'thit-kho'], [/com ga/, 'com-ga'], [/^m[yi] /, 'mi-xao'],
+  [/^com/, 'com-tam'], [/ca phe|bac xiu/, 'ca-phe'], [/tra sua|milk foam|olong|matcha|cacao/, 'tra-sua'], [/^tra /, 'tra-trai-cay'],
+  [/soda/, 'soda'], [/sinh to/, 'sinh-to'], [/nuoc ep|rau ma/, 'nuoc-ep']];
+const plain = (t) => String(t).toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+function foodPhoto(m) {
+  const n = plain(m.name); const r = FOOD_RULES.find(([re]) => re.test(n)); if (!r) return null;
+  return fs.existsSync(path.join(PUB, 'food', r[1] + '.jpg')) ? `/food/${r[1]}.jpg` : null;
+}
+const imgUrl = (m) => (m.imgVer ? `/img/${m.id}?v=${m.imgVer}` : foodPhoto(m));
 function menuView() {
   const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
   const s = db.settings; const orders = todayOrders();
@@ -376,7 +387,7 @@ async function route(req, url, body, res) {
       else bad('Thao tác không hợp lệ');
       save(); return o;
     }
-    if (m === 'GET' && p === '/api/canteen/menu') return db.menu.map((i) => ({ ...i, used: usedQty(i.id) }));
+    if (m === 'GET' && p === '/api/canteen/menu') return db.menu.map((i) => ({ ...i, img: imgUrl(i), used: usedQty(i.id) }));
     if (m === 'POST' && p === '/api/canteen/menu') return upsertMenu(body);
     if ((x = p.match(/^\/api\/canteen\/menu\/(\w+)$/))) {
       if (m === 'PUT') return upsertMenu(body, x[1]);
@@ -410,12 +421,12 @@ async function route(req, url, body, res) {
 }
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon' };
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon' };
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const send = (code, data, type = 'application/json; charset=utf-8') => {
-    res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Cache-Control': 'no-store' });
+    res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Cache-Control': type === 'image/jpeg' ? 'public, max-age=86400' : 'no-store' });
     res.end(typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data));
   };
   let im;

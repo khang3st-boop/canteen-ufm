@@ -1,0 +1,25 @@
+# Nguồn ảnh minh hoạ (Wikimedia Commons, giấy phép mở)
+
+- bun-bo-hue.jpg — Minh28397 — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:B%C3%BAn_b%C3%B2_Hu%E1%BA%BF_minh28397.jpg
+- hu-tieu.jpg — Tonbi ko — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:H%E1%BB%A7_ti%E1%BA%BFu_Nam_Vang_S%C3%A0i_G%C3%B2n.jpg
+- bun-thit-nuong.jpg — Lưu Ly — Public domain — https://commons.wikimedia.org/wiki/File:Bun_thit_nuong.jpg
+- com-tam.jpg — Tokeisan at Vietnamese Wikipedia — Public domain — https://commons.wikimedia.org/wiki/File:C%C6%A1m_t%E1%BA%A5m_s%C6%B0%E1%BB%9Dn_c%C3%A2y.JPG
+- bun-rieu.jpg — TarnishedPath — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:B%C3%BAn_ri%C3%AAu_%C4%91%E1%BA%B7c_bi%E1%BB%87t.jpg
+- banh-uot.jpg — Casablanca1911 at vi.wikipedia — Public domain — https://commons.wikimedia.org/wiki/File:B%C3%A1nh_cu%E1%BB%91n_Thanh_Tr%C3%AC.jpg
+- pho-bo.jpg — Andy Li — CC0 — https://commons.wikimedia.org/wiki/File:Pho_Bo_by_Banh_%26_Mee_in_Kirkgate_Market.jpg
+- banh-canh.jpg — Kham Tran - www.khamtran.com — CC BY 3.0 — https://commons.wikimedia.org/wiki/File:Banh-Canh-Noodle-Soup.jpg
+- xoi.jpg — Khương Việt Hà — Public domain — https://commons.wikimedia.org/wiki/File:X%C3%B4i_ng%C5%A9_s%E1%BA%AFc.JPG
+- banh-mi.jpg — Andy Li — CC0 — https://commons.wikimedia.org/wiki/File:Special_Baguette_(B%C3%A1nh_m%C3%AC)_-_Banh_Mi_Ancient_Saigon_2024-12-20.jpg
+- ca-phe.jpg — Clarin — CC BY 2.5 — https://commons.wikimedia.org/wiki/File:Ca_Phe_Sua_Da.jpg
+- tra-sua.jpg — Battlesnake1 — CC0 — https://commons.wikimedia.org/wiki/File:Pearl_Milk_Tea_in_Chun_Shui_Tang.jpg
+- sinh-to.jpg — Hoangkid (thảo luận) — Public domain — https://commons.wikimedia.org/wiki/File:Sinh_t%E1%BB%91_b%C6%A1.jpg
+- nuoc-ep.jpg — Agency of the United States Department of Agriculture
+- tra-trai-cay.jpg — Mk2010 — CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:Fruit_tea_(hot).jpg
+- com-ga.jpg — Đông Sơn (thảo luận) — CC BY-SA 3.0 — https://commons.wikimedia.org/wiki/File:C%C6%A1m_g%C3%A0_Tam_K%E1%BB%B3,_Qu%E1%BA%A3ng_Nam.JPG
+- mi-xao.jpg — jeff~ — CC BY 2.0 — https://commons.wikimedia.org/wiki/File:Mie_Goreng_in_Bali.jpg
+- thit-kho.jpg — Viethavvh — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Th%E1%BB%8Bt_kho_T%C3%A0u.jpg
+- canh-chua.jpg — Phương Huy (thảo luận) — Public domain — https://commons.wikimedia.org/wiki/File:Canh_chua_%C4%90%C3%B4ng_H%C3%A0.jpg
+- nem-nuong.jpg — Baoothersks — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Nem_n%C6%B0%E1%BB%9Bng_by_Baoothersks.jpg
+- com-chien.jpg — Yamato Shiya — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:20260516_-_Fried_Rice_with_Stinky_Tofu_-_Kaohsiung.jpg
+- bun-thai.jpg — Athikhun.suw — CC BY-SA 4.0 — https://commons.wikimedia.org/wiki/File:Spicy_tom_yum_noodle_with_pork_2022.jpg
+- soda.jpg — dana robinson from los angeles, ca, usa — CC BY-SA 2.0 — https://commons.wikimedia.org/wiki/File:Basil_lemonade_(3609257528).jpg
