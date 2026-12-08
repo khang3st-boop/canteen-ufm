@@ -43,18 +43,49 @@ function save() {
 }
 async function shutdown() { try { await writeChain; } finally { process.exit(0); } }
 process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);
+// Thực đơn thật của căn tin (giá size M với đồ uống có size). Tên, giá, giới hạn/ngày sửa được trong trang căn tin.
+function realMenu() {
+  const G = [
+    ['Điểm tâm sáng', '🍜', 30, ['Bún bò Huế', 'Hủ tiếu giò heo', 'Bún thịt nướng', 'Cơm tấm sườn / ba chỉ', 'Bún riêu', 'Bánh ướt', 'Phở bò tái / nạm / gân', 'Bánh canh giò heo']],
+    ['Điểm tâm sáng', '🍚', 35, ['Cơm tấm sườn non', 'Hủ tiếu hải sản / khô', 'Bún Thái', 'Hủ tiếu hoành thánh / khô', 'Bò né']],
+    ['Điểm tâm sáng', '🥪', 20, ['Xôi mặn', 'Bánh mì thập cẩm']],
+    ['Cơm trưa', '🍛', 30, ['Cơm sườn', 'Cơm bì rọi', 'Cơm gà', 'Cơm gà kho sả', 'Cơm cánh gà chiên nước mắm', 'Cơm thịt kho tàu', 'Cơm cá lóc kho tiêu']],
+    ['Cơm trưa', '🍲', 35, ['Cơm canh chua cá lóc', 'Cơm thịt lược + cá phảo']],
+    ['Cơm chiều', '🍗', 30, ['Cơm tấm', 'Cơm gà xối mỡ', 'Mỳ xào hải sản', 'Mỳ xào bò', 'Mỳ Ý sốt bò bằm', 'Mỳ Ý hải sản']],
+    ['Cơm chiều', '🍖', 35, ['Cơm gà chiên sốt Hàn Quốc']],
+    ['Món thêm', '🥚', 5, ['Trứng / bì / chả thêm', 'Chả giò', 'Đậu hũ']],
+    ['Món thêm', '🍢', 10, ['Nem nướng']],
+    ['Cà phê', '☕', 20, ['Cà phê sữa', 'Bạc xỉu', 'Sữa tươi cà phê']],
+    ['Cà phê', '☕', 17, ['Cà phê đen']],
+    ['Cà phê', '☕', 25, ['Cà phê muối']],
+    ['Trà trái cây', '🍹', 15, ['Hồng trà sốt tắc xí muội']],
+    ['Trà trái cây', '🍹', 20, ['Trà chanh việt quất', 'Trà ổi hồng']],
+    ['Trà trái cây', '🍹', 25, ['Trà xoài chanh dây', 'Trà măng cầu', 'Trà dâu tây']],
+    ['Trà sữa', '🧋', 20, ['Trà sữa truyền thống']],
+    ['Trà sữa', '🧋', 25, ['Trà sữa socola', 'Hồng trà milk foam', 'Olong Machiato', 'Matcha latte', 'Cacao latte']],
+    ['Soda', '🥤', 30, ['Soda việt quất', 'Soda dâu tây', 'Soda đào', 'Soda xoài']],
+    ['Sữa chua', '🍨', 25, ['Sữa chua xoài chanh dây', 'Sữa chua việt quất', 'Sữa chua dâu tây']],
+    ['Sữa chua', '🍨', 20, ['Sữa chua đá']],
+    ['Sinh tố', '🥭', 25, ['Sinh tố mãng cầu', 'Sinh tố bơ', 'Sinh tố dâu tây', 'Sinh tố sapoche']],
+    ['Sinh tố', '🥭', 20, ['Sinh tố xoài']],
+    ['Nước ép', '🍊', 17, ['Nước ép cam']],
+    ['Nước ép', '🍊', 20, ['Nước ép thơm', 'Nước ép cà rốt', 'Nước ép ổi', 'Nước ép dưa hấu', 'Nước ép táo đỏ', 'Nước ép sơ ri']],
+    ['Nước ép', '🍈', 25, ['Nước ép dưa lưới']],
+    ['Nước ép', '🥬', 15, ['Rau má sữa']],
+  ];
+  const out = [];
+  for (const [cat, emoji, k, names] of G) for (const n of names) {
+    const drink = !['Điểm tâm sáng', 'Cơm trưa', 'Cơm chiều', 'Món thêm'].includes(cat);
+    out.push({ id: 'm' + (out.length + 1), name: n, category: cat, price: k * 1000, quota: drink ? null : cat === 'Món thêm' ? 30 : 25, emoji, active: true });
+  }
+  return out;
+}
 function seed() {
   const slots = [];
   for (let m = 7 * 60; m < 17 * 60; m += 30) slots.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
   db = {
-    settings: { slots, slotCapacity: 15, cutoffMin: 10, slotLen: 30 },
-    menu: [
-      ['Cơm gà xối mỡ', 'Món chính', 35000, 20], ['Cơm sườn nướng', 'Món chính', 35000, 20],
-      ['Bún bò Huế', 'Món chính', 32000, 15], ['Phở bò', 'Món chính', 35000, 15],
-      ['Mì xào bò', 'Món chính', 30000, 12], ['Bánh mì trứng', 'Ăn nhẹ', 15000, 20],
-      ['Xúc xích nướng', 'Ăn nhẹ', 10000, 15], ['Trà đá', 'Đồ uống', 3000, null],
-      ['Trà sữa', 'Đồ uống', 20000, 20], ['Nước cam', 'Đồ uống', 15000, 12], ['Cà phê sữa', 'Đồ uống', 15000, 15],
-    ].map((x, i) => ({ id: 'm' + (i + 1), name: x[0], category: x[1], price: x[2], quota: x[3], active: true })),
+    settings: { slots, slotCapacity: 15, cutoffMin: 10, slotLen: 30, bank: null },
+    menu: realMenu(),
     orders: [],
     seq: {},
     users: [],
@@ -69,9 +100,9 @@ function seed() {
       const n = 25 + Math.floor(rnd() * 20);
       for (let k = 1; k <= n; k++) {
         const items = [];
-        const main = db.menu[Math.floor(rnd() * 7)];
+        const main = db.menu[Math.floor(rnd() * 13)];
         items.push({ id: main.id, name: main.name, price: main.price, qty: 1 + (rnd() < 0.15 ? 1 : 0) });
-        if (rnd() < 0.7) { const d = db.menu[7 + Math.floor(rnd() * 4)]; items.push({ id: d.id, name: d.name, price: d.price, qty: 1 }); }
+        if (rnd() < 0.7) { const d = db.menu[db.menu.length - 1 - Math.floor(rnd() * 20)]; items.push({ id: d.id, name: d.name, price: d.price, qty: 1 }); }
         db.orders.push({
           id: crypto.randomUUID(), code: pad(k, 3), date, slot: db.settings.slots[Math.floor(rnd() * db.settings.slots.length)],
           name: 'SV mẫu', mssv: '2100' + pad(Math.floor(rnd() * 9000), 4), items, note: '',
@@ -86,16 +117,33 @@ function seed() {
 async function load() {
   if (pool) {
     await pool.query('create table if not exists app_state (id int primary key, data jsonb not null)');
+    await pool.query('create table if not exists images (id text primary key, data bytea not null)');
     const r = await pool.query('select data from app_state where id = 1');
     if (r.rows[0]) db = r.rows[0].data; else seed();
   } else {
     try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch { seed(); }
   }
-  db.users ||= []; db.sessions ||= {};
+  db.users ||= []; db.sessions ||= {}; db.settings.bank ||= null;
   if (process.env.CANTEEN_SETUP_CODE) db.setupCode = process.env.CANTEEN_SETUP_CODE;
   if (!db.setupCode) db.setupCode = crypto.randomBytes(4).toString('hex');
   save();
 }
+
+// ---------- ảnh món (lưu riêng, không nhét vào khối JSON chính) ----------
+const IMG_DIR = path.join(DATA_DIR, 'img');
+const imgStore = {
+  async put(id, buf) {
+    if (pool) await pool.query('insert into images(id, data) values ($1, $2) on conflict (id) do update set data = excluded.data', [id, buf]);
+    else { fs.mkdirSync(IMG_DIR, { recursive: true }); fs.writeFileSync(path.join(IMG_DIR, id + '.jpg'), buf); }
+  },
+  async get(id) {
+    if (pool) { const r = await pool.query('select data from images where id = $1', [id]); return r.rows[0]?.data || null; }
+    try { return fs.readFileSync(path.join(IMG_DIR, id + '.jpg')); } catch { return null; }
+  },
+};
+const BANKS = { '970436': 'Vietcombank', '970407': 'Techcombank', '970422': 'MB Bank', '970416': 'ACB', '970418': 'BIDV',
+  '970415': 'VietinBank', '970423': 'TPBank', '970432': 'VPBank', '970403': 'Sacombank', '970405': 'Agribank', '970443': 'SHB',
+  '970448': 'OCB', '970426': 'MSB', '970441': 'VIB', '970437': 'HDBank', '970431': 'Eximbank', '970440': 'SeABank', '970449': 'LPBank' };
 
 const live = (o) => o.status !== 'cancelled';
 const todayOrders = () => db.orders.filter((o) => o.date === dstr() && live(o));
@@ -103,12 +151,14 @@ const usedQty = (id) => todayOrders().reduce((s, o) => s + (o.items.find((i) => 
 const remaining = (it) => (it.quota == null ? null : Math.max(0, it.quota - usedQty(it.id)));
 
 // ---------- nghiệp vụ ----------
+const imgUrl = (m) => (m.imgVer ? `/img/${m.id}?v=${m.imgVer}` : null);
 function menuView() {
   const now = new Date(); const nowMin = now.getHours() * 60 + now.getMinutes();
   const s = db.settings; const orders = todayOrders();
   return {
     date: dstr(),
-    menu: db.menu.filter((m) => m.active).map((m) => ({ ...m, remaining: remaining(m) })),
+    payOnline: !!db.settings.bank,
+    menu: db.menu.filter((m) => m.active).map((m) => ({ ...m, img: imgUrl(m), remaining: remaining(m) })),
     slots: s.slots.map((t) => {
       const used = orders.filter((o) => o.slot === t).length;
       const end = toMin(t) + s.slotLen;
@@ -123,6 +173,7 @@ function cleanStr(v, max) { return String(v ?? '').trim().replace(/\s+/g, ' ').s
 function createOrder(b, user) {
   const name = user.name; const mssv = user.login;
   if (!['online', 'cash'].includes(b.pay)) bad('Chọn hình thức thanh toán');
+  if (b.pay === 'online' && !db.settings.bank) bad('Căn tin chưa thiết lập chuyển khoản, hãy chọn trả tại quầy');
   if (!Array.isArray(b.items) || !b.items.length) bad('Giỏ hàng trống');
   const v = menuView();
   const slot = v.slots.find((s) => s.time === b.slot);
@@ -203,6 +254,7 @@ function upsertMenu(b, id) {
   let quota = b.quota === '' || b.quota == null ? null : Number(b.quota);
   if (quota != null && (!Number.isInteger(quota) || quota < 0 || quota > 100000)) bad('Số lượng/ngày không hợp lệ');
   const data = { name, category: cleanStr(b.category, 30) || 'Khác', price, quota, active: b.active !== false };
+  if (b.emoji !== undefined) data.emoji = [...cleanStr(b.emoji, 8)].slice(0, 2).join('');
   if (id) { const m = db.menu.find((x) => x.id === id) || bad('Không có món', 404); Object.assign(m, data); save(); return m; }
   const m = { id: 'm' + crypto.randomBytes(4).toString('hex'), ...data }; db.menu.push(m); save(); return m;
 }
@@ -281,6 +333,10 @@ async function route(req, url, body, res) {
   if (m === 'GET' && p === '/api/me') { const u = currentUser(req); return u ? pub(u) : bad('Chưa đăng nhập', 401); }
 
   if (m === 'GET' && p === '/api/menu') { need(req); return menuView(); }
+  if (m === 'GET' && p === '/api/pay-info') {
+    need(req); const b = db.settings.bank;
+    return b ? { enabled: true, bin: b.bin, bankName: BANKS[b.bin], account: b.account, holder: b.holder } : { enabled: false };
+  }
   if (m === 'POST' && p === '/api/orders') return createOrder(body, need(req, 'student'));
   if (m === 'GET' && p === '/api/orders') {
     const u = need(req, 'student');
@@ -292,7 +348,8 @@ async function route(req, url, body, res) {
     if (x[2] === 'pay') {
       if (o.pay !== 'online') bad('Đơn này thanh toán trực tiếp');
       if (!live(o)) bad('Đơn đã huỷ');
-      o.paid = true; // MÔ PHỎNG cổng thanh toán – xem README để gắn MoMo/VNPay thật
+      if (!db.settings.bank) bad('Căn tin chưa thiết lập chuyển khoản');
+      o.payClaimed = true; // sinh viên báo đã chuyển; căn tin đối chiếu app ngân hàng rồi mới xác nhận
     } else {
       if (o.status !== 'new') bad('Đơn đã được căn tin xử lý, không thể huỷ');
       o.status = 'cancelled'; if (o.paid) o.refund = true;
@@ -314,7 +371,7 @@ async function route(req, url, body, res) {
       } else if (body.action === 'cancel') {
         if (['done', 'cancelled'].includes(o.status)) bad('Không thể huỷ đơn này');
         o.status = 'cancelled'; if (o.paid) o.refund = true;
-      } else if (body.action === 'paid') o.paid = true;
+      } else if (body.action === 'paid') { o.paid = true; o.payClaimed = false; }
       else if (body.action === 'refunded') o.refund = false;
       else bad('Thao tác không hợp lệ');
       save(); return o;
@@ -327,6 +384,24 @@ async function route(req, url, body, res) {
         const i = db.menu.findIndex((k) => k.id === x[1]); if (i < 0) bad('Không có món', 404);
         db.menu[i].active = false; save(); return { ok: true }; // chỉ ẩn để giữ lịch sử đơn
       }
+    }
+    if (m === 'GET' && p === '/api/canteen/settings') return { bank: db.settings.bank, banks: BANKS };
+    if (m === 'PUT' && p === '/api/canteen/settings') {
+      if (body.bank === null) { db.settings.bank = null; save(); return { bank: null }; }
+      const bin = String(body.bin ?? ''); const account = String(body.account ?? '').replace(/\s/g, '');
+      const holder = cleanStr(body.holder, 40).toUpperCase();
+      if (!BANKS[bin]) bad('Chọn ngân hàng');
+      if (!/^\d{6,20}$/.test(account)) bad('Số tài khoản gồm 6-20 chữ số');
+      if (holder.length < 2) bad('Nhập tên chủ tài khoản');
+      db.settings.bank = { bin, account, holder }; save(); return { bank: db.settings.bank };
+    }
+    if ((x = p.match(/^\/api\/canteen\/menu\/(\w+)\/image$/)) && m === 'PUT') {
+      const it = db.menu.find((k) => k.id === x[1]) || bad('Không có món', 404);
+      const mt = /^data:image\/jpeg;base64,([A-Za-z0-9+\/=]+)$/.exec(String(body.data ?? '')) || bad('Ảnh phải là JPEG');
+      const buf = Buffer.from(mt[1], 'base64');
+      if (buf.length > 250000) bad('Ảnh quá lớn (tối đa 250 KB)');
+      if (buf.length < 100 || buf[0] !== 0xff || buf[1] !== 0xd8) bad('Ảnh không hợp lệ');
+      return imgStore.put(it.id, buf).then(() => { it.imgVer = Date.now(); save(); return { img: imgUrl(it) }; });
     }
     if (m === 'GET' && p === '/api/canteen/report') return report(url.searchParams.get('days'));
     if (m === 'GET' && p === '/api/canteen/forecast') return forecast();
@@ -343,9 +418,21 @@ const server = http.createServer((req, res) => {
     res.writeHead(code, { 'Content-Type': type, 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', 'Cache-Control': 'no-store' });
     res.end(typeof data === 'string' || Buffer.isBuffer(data) ? data : JSON.stringify(data));
   };
+  let im;
+  if (req.method === 'GET' && (im = url.pathname.match(/^\/img\/(\w+)$/))) {
+    const it = db.menu.find((k) => k.id === im[1]);
+    if (!it || !it.imgVer) return send(404, 'Not found', 'text/plain');
+    imgStore.get(it.id).then((buf) => {
+      if (!buf) return send(404, 'Not found', 'text/plain');
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=31536000, immutable' });
+      res.end(buf);
+    }).catch(() => send(500, 'Error', 'text/plain'));
+    return;
+  }
   if (url.pathname.startsWith('/api/')) {
     let raw = ''; let tooBig = false;
-    req.on('data', (c) => { raw += c; if (raw.length > 20000) { tooBig = true; req.destroy(); } });
+    const limit = /^\/api\/canteen\/menu\/\w+\/image$/.test(url.pathname) ? 400000 : 20000;
+    req.on('data', (c) => { raw += c; if (raw.length > limit) { tooBig = true; req.destroy(); } });
     req.on('end', async () => {
       if (tooBig) return;
       try {

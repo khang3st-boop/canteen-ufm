@@ -4,15 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Căn tin UFM – Đặt món</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>🍜 Căn tin UFM</h1>
+  <h1><span class="logo">UFM</span> Căn tin</h1>
   <button id="btnUser"></button>
   <button id="btnLogout">Đăng xuất</button>
 </header>
 <main>
+  <div class="hero"><h2 class="fancy" style="margin:0">Hôm nay ăn gì?</h2><div class="slogan">Ăn ngon – Đặt nhanh – Không lo chờ đợi</div></div>
   <div class="tabs" id="mainTabs">
     <button data-v="menu" class="on">Thực đơn hôm nay</button>
     <button data-v="orders">Đơn của tôi</button>
@@ -38,7 +40,7 @@
   <label>Thanh toán</label>
   <div class="pay">
     <label><input type="radio" name="pay" value="cash" checked> 💵 Trực tiếp khi lấy</label>
-    <label><input type="radio" name="pay" value="online"> 📱 Trực tuyến</label>
+    <label id="payOnlineLbl"><input type="radio" name="pay" value="online"> 📱 Chuyển khoản QR</label>
   </div>
   <label>Ghi chú (không bắt buộc)</label><input id="coNote" maxlength="120" placeholder="Ít cay, không hành...">
   <p style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:0">
@@ -47,14 +49,16 @@
   </p>
 </div></dialog>
 
-<dialog id="dQR"><div class="in" style="text-align:center">
-  <h2>Thanh toán trực tuyến</h2>
-  <p class="muted">Demo: bấm "Đã chuyển khoản" để mô phỏng thanh toán thành công.<br>(Bản thật sẽ gắn cổng MoMo / VNPay / VietQR.)</p>
-  <div style="font-size:70px">▦</div>
+<dialog id="dQR"><div class="in qrbox">
+  <h2>Quét mã để chuyển khoản</h2>
+  <img id="qrImg" alt="Mã QR chuyển khoản" onerror="this.style.display='none';$('#qrErr').hidden=false">
+  <p id="qrErr" class="muted" hidden>Không tải được mã QR – hãy chuyển khoản thủ công theo thông tin bên dưới.</p>
+  <p style="margin:8px 0"><b id="qrBank"></b><br><span id="qrAcc"></span> · <span id="qrHolder"></span></p>
   <p>Số tiền: <b id="qrAmt"></b><br>Nội dung: <b id="qrNote"></b></p>
+  <p class="muted">Sau khi chuyển, bấm "Tôi đã chuyển khoản". Căn tin sẽ đối chiếu với tài khoản ngân hàng và xác nhận đơn của bạn.</p>
   <p style="display:flex;gap:8px;justify-content:center">
     <button class="btn sec" id="qrLater">Để sau</button>
-    <button class="btn ok" id="qrPaid">Đã chuyển khoản</button>
+    <button class="btn ok" id="qrPaid">Tôi đã chuyển khoản</button>
   </p>
 </div></dialog>
 
@@ -84,11 +88,13 @@ function renderMenu() {
   $('#menu').innerHTML = data.menu.filter((m) => cat === 'Tất cả' || m.category === cat).map((m) => {
     const out = m.remaining === 0; const q = cart[m.id] || 0;
     const left = m.remaining == null ? 'Còn hàng' : out ? 'Đã hết hôm nay' : `Còn ${m.remaining} phần`;
+    const pic = m.img ? `<img src="${m.img}" alt="${esc(m.name)}" loading="lazy">` : esc(m.emoji || '🍽️');
     return `<div class="card item ${out ? 'out' : ''}">
-      <h3>${esc(m.name)}</h3><div class="price">${money(m.price)}</div>
+      <div class="pic">${pic}<span class="tag">${esc(m.category)}</span></div>
+      <div class="body"><h3>${esc(m.name)}</h3><div class="price">${money(m.price)}</div>
       <div class="left ${m.remaining != null && m.remaining <= 5 && !out ? 'low' : ''}">${left}</div>
       <div class="qty">${out ? '' : q ? `<button data-a="-" data-id="${m.id}">−</button><b>${q}</b><button class="add" data-a="+" data-id="${m.id}">+</button>`
-        : `<button class="add" data-a="+" data-id="${m.id}">+</button>`}</div></div>`;
+        : `<button class="add" data-a="+" data-id="${m.id}">+</button>`}</div></div></div>`;
   }).join('') || '<div class="empty">Chưa có món nào</div>';
 }
 $('#cats').onclick = (e) => { const c = e.target.dataset.c; if (c) { cat = c; renderMenu(); } };
@@ -115,6 +121,8 @@ $('#btnCheckout').onclick = async () => {
   const ls = cartLines(); if (!ls.length) return;
   $('#coItems').innerHTML = ls.map((l) => `<div class="row"><span>${l.qty} × ${esc(l.name)}</span><span>${money(l.qty * l.price)}</span></div>`).join('');
   $('#coTotal').textContent = money(ls.reduce((s, l) => s + l.qty * l.price, 0));
+  const po = $('#payOnlineLbl input'); po.disabled = !data.payOnline; $('#payOnlineLbl').style.opacity = data.payOnline ? 1 : .45;
+  $('#payOnlineLbl').title = data.payOnline ? '' : 'Căn tin chưa mở chuyển khoản'; if (!data.payOnline) $('input[name=pay][value=cash]').checked = true;
   slotSel = null; renderSlots(); $('#dCheckout').showModal();
 };
 function renderSlots() {
@@ -139,12 +147,22 @@ $('#coOk').onclick = async () => {
   $('#coOk').disabled = false;
 };
 
-// ----- thanh toán online (mô phỏng) -----
+// ----- thanh toán chuyển khoản QR (VietQR) -----
 let qrOrder = null;
-function showQR(o) { qrOrder = o; $('#qrAmt').textContent = money(o.total); $('#qrNote').textContent = `UFM ${o.code} ${o.mssv}`; $('#dQR').showModal(); }
+async function showQR(o) {
+  qrOrder = o;
+  let info; try { info = await api('/api/pay-info'); } catch (e) { return toast(e.message, true); }
+  if (!info.enabled) return toast('Căn tin chưa mở chuyển khoản', true);
+  const note = `UFM${o.date.slice(8, 10)}${o.date.slice(5, 7)} ${o.code}`;
+  const q = new URLSearchParams({ amount: o.total, addInfo: note, accountName: info.holder });
+  $('#qrImg').style.display = ''; $('#qrErr').hidden = true;
+  $('#qrImg').src = `https://img.vietqr.io/image/${info.bin}-${info.account}-compact2.png?${q}`;
+  $('#qrBank').textContent = info.bankName; $('#qrAcc').textContent = info.account; $('#qrHolder').textContent = info.holder;
+  $('#qrAmt').textContent = money(o.total); $('#qrNote').textContent = note; $('#dQR').showModal();
+}
 $('#qrLater').onclick = () => { $('#dQR').close(); switchView('orders'); };
 $('#qrPaid').onclick = async () => {
-  try { await api(`/api/orders/${qrOrder.id}/pay`, { method: 'POST' }); toast('Thanh toán thành công'); }
+  try { await api(`/api/orders/${qrOrder.id}/pay`, { method: 'POST' }); toast('Đã báo chuyển khoản – chờ căn tin xác nhận'); }
   catch (e) { toast(e.message, true); }
   $('#dQR').close(); await loadOrders(); switchView('orders');
 };
@@ -159,9 +177,9 @@ function renderOrders() {
     <div class="row"><b>Đơn #${esc(o.code)} · ${esc(o.date)}</b><span class="badge ${o.status}">${STATUS[o.status]}</span></div>
     <ul style="margin:4px 0;padding-left:18px">${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>
     <div class="row"><span>Lấy lúc <b>${esc(o.slot)}</b></span><b>${money(o.total)}</b></div>
-    <div class="row"><span class="badge ${o.paid ? 'paid' : 'unpaid'}">${o.pay === 'online' ? '📱 Online' : '💵 Trực tiếp'} · ${o.paid ? 'Đã thanh toán' : 'Chưa thanh toán'}</span>
+    <div class="row"><span class="badge ${o.paid ? 'paid' : o.payClaimed ? 'claimed' : 'unpaid'}">${o.pay === 'online' ? '📱 Chuyển khoản' : '💵 Trực tiếp'} · ${o.paid ? 'Đã thanh toán' : o.payClaimed ? 'Đã báo CK – chờ căn tin xác nhận' : 'Chưa thanh toán'}</span>
     <span>${o.status === 'new' ? `<button class="btn sm sec" data-x="cancel" data-id="${o.id}">Huỷ đơn</button>` : ''}
-      ${o.pay === 'online' && !o.paid && o.status !== 'cancelled' ? `<button class="btn sm" data-x="pay" data-id="${o.id}">Thanh toán</button>` : ''}</span></div>
+      ${o.pay === 'online' && !o.paid && !o.payClaimed && o.status !== 'cancelled' ? `<button class="btn sm" data-x="pay" data-id="${o.id}">Quét QR trả tiền</button>` : ''}</span></div>
     ${o.refund ? '<div class="muted">Đơn đã huỷ – căn tin sẽ hoàn tiền cho bạn.</div>' : ''}
   </div>`).join('') : '<div class="empty">Bạn chưa có đơn nào.</div>';
 }

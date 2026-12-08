@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Căn tin UFM – Quản lý</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <h1>🧑‍🍳 Quản lý căn tin UFM</h1>
+  <h1><span class="logo">UFM</span> Quản lý căn tin</h1>
   <span id="who" class="muted" style="color:#fff"></span>
   <button id="btnOut">Đăng xuất</button>
 </header>
@@ -19,6 +20,7 @@
     <button data-v="prep">🥘 Chuẩn bị món</button>
     <button data-v="menu">🍽️ Thực đơn</button>
     <button data-v="stats">📈 Doanh thu</button>
+    <button data-v="pay">🏦 Thanh toán QR</button>
   </div>
 
   <section id="vorders">
@@ -44,6 +46,18 @@
     </div>
   </section>
 
+  <section id="vpay" hidden>
+    <div class="card" style="max-width:520px">
+      <h3 style="margin-top:0">Tài khoản nhận tiền chuyển khoản</h3>
+      <p class="muted">Sinh viên chọn "Chuyển khoản QR" sẽ thấy mã VietQR có sẵn số tiền và nội dung (UFM + ngày + mã đơn). Sinh viên bấm "đã chuyển" rồi căn tin tự đối chiếu trong app ngân hàng và bấm "Đã nhận tiền" – app không tự biết tiền đã vào.</p>
+      <label>Ngân hàng</label><select id="bkBin"></select>
+      <label>Số tài khoản</label><input id="bkAcc" inputmode="numeric" maxlength="24" placeholder="Chỉ gồm chữ số">
+      <label>Tên chủ tài khoản (không dấu, viết hoa)</label><input id="bkName" maxlength="40" placeholder="NGUYEN VAN A">
+      <p style="display:flex;gap:8px"><button class="btn" id="bkSave">Lưu & hiện mã QR thử</button><button class="btn sec" id="bkOff">Tắt chuyển khoản</button></p>
+      <div class="qrbox" id="bkPreview"></div>
+    </div>
+  </section>
+
   <section id="vstats" hidden>
     <div class="tabs" id="rangeTabs"><button data-d="7" class="on">7 ngày</button><button data-d="14">14 ngày</button><button data-d="30">30 ngày</button></div>
     <div class="kpis" id="kpiStats"></div>
@@ -63,11 +77,11 @@ $('#btnOut').onclick = () => { api('/api/logout', { method: 'POST' }).finally(()
 
 function show(v) {
   view = v; $$('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
-  for (const s of ['orders', 'prep', 'menu', 'stats']) $('#v' + s).hidden = s !== v;
-  refresh(); clearInterval(timer); timer = setInterval(() => { if (!document.activeElement?.closest('#menuTbl')) refresh(); }, 8000);
+  for (const s of ['orders', 'prep', 'menu', 'stats', 'pay']) $('#v' + s).hidden = s !== v;
+  refresh(); clearInterval(timer); timer = setInterval(() => { if (view !== 'pay' && !document.activeElement?.closest('#menuTbl')) refresh(); }, 8000);
 }
 $('#tabs').onclick = (e) => e.target.dataset.v && show(e.target.dataset.v);
-const refresh = () => guard(() => ({ orders, prep, menu, stats }[view]()));
+const refresh = () => guard(() => ({ orders, prep, menu, stats, pay }[view]()));
 
 // ----- đơn hàng -----
 async function orders() {
@@ -88,11 +102,11 @@ function ordCard(o) {
     <div>${esc(o.name)} <span class="muted">${esc(o.mssv)}</span></div>
     <ul>${o.items.map((i) => `<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>
     ${o.note ? `<div class="muted">📝 ${esc(o.note)}</div>` : ''}
-    <div class="row"><b>${money(o.total)}</b><span class="badge ${o.paid ? 'paid' : 'unpaid'}">${o.pay === 'online' ? 'Online' : 'Tiền mặt'} · ${o.paid ? 'đã trả' : 'chưa trả'}</span></div>
+    <div class="row"><b>${money(o.total)}</b><span class="badge ${o.paid ? 'paid' : o.payClaimed ? 'claimed' : 'unpaid'}">${o.pay === 'online' ? 'CK' : 'Tiền mặt'} · ${o.paid ? 'đã trả' : o.payClaimed ? 'SV báo đã CK – cần đối chiếu' : 'chưa trả'}</span></div>
     ${o.refund ? `<div style="color:#b32020">⚠ Cần hoàn tiền <button class="btn sm gray" data-act="refunded" data-id="${o.id}">Đã hoàn</button></div>` : ''}
     <div style="display:flex;gap:6px;margin-top:6px">
       ${NEXT[o.status] ? `<button class="btn sm ok" data-act="next" data-id="${o.id}">${NEXT[o.status]}</button>` : ''}
-      ${!o.paid && o.status !== 'cancelled' && o.status !== 'done' ? `<button class="btn sm sec" data-act="paid" data-id="${o.id}">Đã thu tiền</button>` : ''}
+      ${!o.paid && o.status !== 'cancelled' && o.status !== 'done' ? `<button class="btn sm sec" data-act="paid" data-id="${o.id}">${o.pay === 'online' ? 'Đã nhận tiền CK' : 'Đã thu tiền'}</button>` : ''}
       ${['new', 'preparing', 'ready'].includes(o.status) ? `<button class="btn sm gray" data-act="cancel" data-id="${o.id}">Huỷ</button>` : ''}
     </div></div>`;
 }
@@ -129,20 +143,62 @@ $('#applyAll').onclick = () => confirm('Đặt giới hạn bán hôm nay = số
 let menuData = [];
 async function menu() {
   menuData = await api('/api/canteen/menu');
-  $('#menuTbl').innerHTML = `<tr><th>Tên món</th><th>Nhóm</th><th>Giá (đ)</th><th>Giới hạn/ngày</th><th>Đã bán hôm nay</th><th>Đang bán</th><th></th></tr>` +
+  $('#menuTbl').innerHTML = `<tr><th>Ảnh</th><th>Tên món</th><th>Nhóm</th><th>Giá (đ)</th><th>Giới hạn/ngày</th><th>Đã bán hôm nay</th><th>Đang bán</th><th></th></tr>` +
     menuData.map((m) => rowHtml(m)).join('');
 }
-const rowHtml = (m) => `<tr data-id="${m.id || ''}"><td><input class="f-name" value="${esc(m.name)}"></td><td><input class="f-cat" value="${esc(m.category)}" style="width:100px"></td>
+const rowHtml = (m) => `<tr data-id="${m.id || ''}"><td><div class="thumb" data-pick="1" title="Bấm để đổi ảnh">${m.img ? `<img src="${m.img}">` : esc(m.emoji || '📷')}</div>
+  <input class="f-emoji" type="hidden" value="${esc(m.emoji || '')}"></td><td><input class="f-name" value="${esc(m.name)}"></td><td><input class="f-cat" value="${esc(m.category)}" style="width:100px"></td>
   <td><input class="f-price" type="number" min="0" step="500" value="${m.price}" style="width:90px"></td>
   <td><input class="f-quota" type="number" min="0" value="${m.quota ?? ''}" placeholder="∞" style="width:80px"></td>
   <td>${m.used ?? 0}</td><td><input class="f-active" type="checkbox" ${m.active ? 'checked' : ''} style="width:auto"></td>
   <td><button class="btn sm" data-save="1">Lưu</button></td></tr>`;
 $('#addItem').onclick = () => $('#menuTbl').insertAdjacentHTML('beforeend', rowHtml({ name: '', category: 'Món chính', price: 30000, quota: 30, active: true }));
+function toJpeg(file) { // thu nhỏ về 480x360 (cắt giữa) rồi nén JPEG, để ảnh nhẹ trên điện thoại
+  return new Promise((ok, no) => {
+    const img = new Image(); const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const W = 480, H = 360, c = document.createElement('canvas'); c.width = W; c.height = H;
+      const k = Math.max(W / img.width, H / img.height), w = img.width * k, h = img.height * k;
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+      URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.8));
+    };
+    img.onerror = () => no(new Error('Không đọc được ảnh'));
+    img.src = url;
+  });
+}
 $('#menuTbl').onclick = (e) => {
+  const th = e.target.closest('[data-pick]');
+  if (th) {
+    const tr = th.closest('tr'); if (!tr.dataset.id) return toast('Hãy bấm Lưu món trước rồi mới thêm ảnh', true);
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+    inp.onchange = () => inp.files[0] && guard(async () => {
+      const data = await toJpeg(inp.files[0]);
+      const r = await api(`/api/canteen/menu/${tr.dataset.id}/image`, { method: 'PUT', body: { data } });
+      th.innerHTML = `<img src="${r.img}">`; toast('Đã cập nhật ảnh món');
+    });
+    inp.click(); return;
+  }
   if (!e.target.dataset.save) return; const tr = e.target.closest('tr'); const id = tr.dataset.id;
-  const body = { name: $('.f-name', tr).value, category: $('.f-cat', tr).value, price: $('.f-price', tr).value, quota: $('.f-quota', tr).value, active: $('.f-active', tr).checked };
+  const body = { emoji: $('.f-emoji', tr).value, name: $('.f-name', tr).value, category: $('.f-cat', tr).value, price: $('.f-price', tr).value, quota: $('.f-quota', tr).value, active: $('.f-active', tr).checked };
   guard(async () => { await api('/api/canteen/menu' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body }); toast('Đã lưu'); menu(); });
 };
+
+// ----- cài đặt thanh toán QR -----
+function qrPreview(b) {
+  $('#bkPreview').innerHTML = b ? `<p class="muted">Mã QR thử (10.000đ):</p><img src="https://img.vietqr.io/image/${b.bin}-${b.account}-compact2.png?amount=10000&addInfo=UFM%20TEST&accountName=${encodeURIComponent(b.holder)}" alt="QR">
+    <p class="muted">Đang bật chuyển khoản.</p>` : '<p class="muted">Chuyển khoản đang tắt – sinh viên chỉ chọn được trả tại quầy.</p>';
+}
+async function pay() {
+  const r = await api('/api/canteen/settings');
+  $('#bkBin').innerHTML = Object.entries(r.banks).map(([bin, n]) => `<option value="${bin}">${esc(n)}</option>`).join('');
+  if (r.bank) { $('#bkBin').value = r.bank.bin; $('#bkAcc').value = r.bank.account; $('#bkName').value = r.bank.holder; }
+  qrPreview(r.bank);
+}
+$('#bkSave').onclick = () => guard(async () => {
+  const r = await api('/api/canteen/settings', { method: 'PUT', body: { bin: $('#bkBin').value, account: $('#bkAcc').value, holder: $('#bkName').value } });
+  qrPreview(r.bank); toast('Đã lưu tài khoản nhận tiền');
+});
+$('#bkOff').onclick = () => confirm('Tắt chuyển khoản QR?') && guard(async () => { await api('/api/canteen/settings', { method: 'PUT', body: { bank: null } }); qrPreview(null); toast('Đã tắt'); });
 
 // ----- thống kê -----
 async function stats() {
