@@ -1,4 +1,4 @@
-# Căn tin UFM – App đặt món
+# Canteen UFM – App đặt món
 
 Node >= 18, không cần cài thư viện. Chạy thử trên máy: `npm start` → http://localhost:3000
 
